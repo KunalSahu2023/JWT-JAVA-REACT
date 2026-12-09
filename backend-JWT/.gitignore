@@ -1,0 +1,19 @@
+# Backend (Spring Boot / Maven). Paths are relative to this folder.
+
+# Build output
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+*.jar.original
+
+# Maven wrapper jar (downloaded automatically by mvnw)
+.mvn/wrapper/maven-wrapper.jar
+
+# Spring Initializr help file
+HELP.md
+
+# Local test files: cookies.txt holds a real refresh token from curl tests
+cookies.txt
+
+# Local-only config overrides (never commit real secrets)
+src/main/resources/application-local.properties
