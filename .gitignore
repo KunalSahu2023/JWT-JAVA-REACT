@@ -1,0 +1,23 @@
+# Root .gitignore: only things shared by the whole repo.
+# Backend rules live in backend-JWT/.gitignore, frontend rules in frontend-JWT/.gitignore.
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE / editor settings
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+*.log
+logs/
+
+# Local environment files (may contain secrets)
+.env
+.env.*
+!.env.example
