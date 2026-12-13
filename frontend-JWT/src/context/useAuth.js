@@ -4,7 +4,7 @@ import {AuthContext} from "./AuthContext.js";
 export function useAuth(){
     const context = useContext(AuthContext);
     if (!context){
-        throw new Error('used Auth must be saved inside <AuthProvider>');
+        throw new Error('useAuth must be used inside <AuthProvider>');
     }
     return context;
 }
