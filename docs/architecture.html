@@ -1,0 +1,636 @@
+<!doctype html>
+<!--
+  SecureAuth architecture sheet (standalone copy).
+  Source of truth for docs: edit THIS file, then republish the shared page.
+  Open locally: double-click, or `open docs/architecture.html`.
+  Diagrams are Mermaid, rendered by the script at the bottom (needs internet once to load it).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html{color-scheme:light dark} body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>
+<title>SecureAuth Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: engineering spec sheet. Sticky contents rail on wide screens, one reading column, layer bands colour-coded by tier. */
+:root {
+  --bg: #f5f6f8;
+  --paper: #ffffff;
+  --fg: #17202b;
+  --muted: #586473;
+  --line: #d8dde4;
+  --accent: #0c6b72;
+  --accent-soft: #e3f1f2;
+  --code-bg: #eef1f5;
+  /* tier colours (also used as semantic layer markers) */
+  --t-client: #3550b8;  --t-client-bg: #eaeefb;
+  --t-edge: #6b46b0;    --t-edge-bg: #f1ecfa;
+  --t-sec: #a4520f;     --t-sec-bg: #fbf0e5;
+  --t-app: #0c6b72;     --t-app-bg: #e3f1f2;
+  --t-data: #4a5565;    --t-data-bg: #eceff3;
+  --good: #1f7a3d; --bad: #b42318;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10151c; --paper: #161d26; --fg: #e6ebf1; --muted: #9aa6b4; --line: #2a3441;
+    --accent: #5cc4cb; --accent-soft: #15333a; --code-bg: #1d2531;
+    --t-client: #8ea4f5; --t-client-bg: #1b2340;
+    --t-edge: #b79cef;   --t-edge-bg: #26203a;
+    --t-sec: #f0a868;    --t-sec-bg: #332415;
+    --t-app: #5cc4cb;    --t-app-bg: #15333a;
+    --t-data: #aab4c2;   --t-data-bg: #222a35;
+    --good: #5fcf86; --bad: #f2827a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10151c; --paper: #161d26; --fg: #e6ebf1; --muted: #9aa6b4; --line: #2a3441;
+  --accent: #5cc4cb; --accent-soft: #15333a; --code-bg: #1d2531;
+  --t-client: #8ea4f5; --t-client-bg: #1b2340;
+  --t-edge: #b79cef;   --t-edge-bg: #26203a;
+  --t-sec: #f0a868;    --t-sec-bg: #332415;
+  --t-app: #5cc4cb;    --t-app-bg: #15333a;
+  --t-data: #aab4c2;   --t-data-bg: #222a35;
+  --good: #5fcf86; --bad: #f2827a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-inline: 16px; padding-block: 0;
+}
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 900px) { .shell { grid-template-columns: minmax(0, 1fr); gap: 0; } .rail { display: none; } }
+
+.rail { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; padding-block: 32px; }
+.rail h2 { font: 600 12px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+.rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rail a { display: block; color: var(--muted); text-decoration: none; font-size: 13.5px; padding: 4px 10px; border-left: 2px solid transparent; }
+.rail a:hover, .rail a:focus-visible { color: var(--fg); border-left-color: var(--accent); outline: none; }
+
+main { padding-block: 32px 64px; min-width: 0; }
+header.top { padding-bottom: 24px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 5vw, 44px); line-height: 1.1; margin: 10px 0 12px; text-wrap: balance; }
+.lede { max-width: 68ch; color: var(--muted); font-size: 16.5px; margin: 0 0 18px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 12.5px/1 var(--font-mono); padding: 6px 9px; border-radius: 4px; background: var(--paper); border: 1px solid var(--line); color: var(--fg); }
+
+section { padding-top: 40px; scroll-margin-top: 16px; }
+h2 { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+h3 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+.sub { color: var(--muted); max-width: 70ch; margin: 0 0 18px; }
+p { max-width: 72ch; }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+:not(pre) > code { background: var(--code-bg); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+
+/* ---------- layer stack ---------- */
+.stack { display: grid; gap: 0; }
+.tier { display: grid; grid-template-columns: 170px minmax(0, 1fr); border: 1px solid var(--line); border-top: none; background: var(--paper); }
+.tier:first-child { border-top: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+.tier:last-child { border-radius: 0 0 8px 8px; }
+.tier-label { padding: 16px; border-right: 1px solid var(--line); }
+.tier-label b { display: block; font-family: var(--font-display); font-size: 17px; }
+.tier-label span { font-size: 12.5px; color: var(--muted); }
+.tier-body { padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.comp { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 4px 16px; align-items: baseline; }
+.comp + .comp { border-top: 1px dashed var(--line); padding-top: 10px; }
+.comp .name { font-weight: 600; }
+.comp .name small { display: block; font: 400 12px/1.4 var(--font-mono); color: var(--muted); word-break: break-word; }
+.comp .what { color: var(--fg); font-size: 14.5px; }
+.t-client .tier-label { background: var(--t-client-bg); box-shadow: inset 4px 0 0 var(--t-client); }
+.t-client .tier-label b { color: var(--t-client); }
+.t-edge .tier-label { background: var(--t-edge-bg); box-shadow: inset 4px 0 0 var(--t-edge); }
+.t-edge .tier-label b { color: var(--t-edge); }
+.t-sec .tier-label { background: var(--t-sec-bg); box-shadow: inset 4px 0 0 var(--t-sec); }
+.t-sec .tier-label b { color: var(--t-sec); }
+.t-app .tier-label { background: var(--t-app-bg); box-shadow: inset 4px 0 0 var(--t-app); }
+.t-app .tier-label b { color: var(--t-app); }
+.t-data .tier-label { background: var(--t-data-bg); box-shadow: inset 4px 0 0 var(--t-data); }
+.t-data .tier-label b { color: var(--t-data); }
+.arrow { text-align: center; font: 500 12px/1 var(--font-mono); color: var(--muted); padding: 6px 0; border-inline: 1px solid var(--line); background: var(--bg); }
+@media (max-width: 640px) {
+  .tier { grid-template-columns: minmax(0, 1fr); }
+  .tier-label { border-right: none; border-bottom: 1px solid var(--line); }
+  .comp { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- filter chain ---------- */
+.chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 8px 0 6px; }
+.step { flex: 1 1 150px; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.step b { display: block; font-size: 14px; }
+.step span { font-size: 12.5px; color: var(--muted); }
+.step.ours { border-color: var(--t-sec); background: var(--t-sec-bg); }
+.step.exit { border-style: dashed; }
+
+/* ---------- tables ---------- */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status { font: 600 12.5px/1 var(--font-mono); padding: 3px 7px; border-radius: 4px; white-space: nowrap; display: inline-block; }
+.s2 { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.s4 { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.s5 { color: var(--t-sec); background: var(--t-sec-bg); }
+
+/* ---------- flows ---------- */
+.flows { display: grid; gap: 16px; }
+.flow { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px 8px; min-width: 0; }
+.flow h3 { margin-top: 0; }
+.flow .why { color: var(--muted); font-size: 14px; margin: -2px 0 8px; }
+.diagram { overflow-x: auto; }
+pre.mermaid { margin: 0; background: transparent; font-family: var(--font-mono); font-size: 13px; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; min-width: 0; }
+.panel h3 { margin-top: 0; }
+.panel ul { margin: 0; padding-left: 18px; }
+.panel li + li { margin-top: 4px; }
+pre.code { background: var(--code-bg); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.55 var(--font-mono); margin: 0; }
+
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 6px 6px 0; max-width: 80ch; }
+.callout p { margin: 0; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#overview">System at a glance</a></li>
+      <li><a href="#layers">Layer stack</a></li>
+      <li><a href="#gateway">Gateways and edges</a></li>
+      <li><a href="#chain">Security filter chain</a></li>
+      <li><a href="#flows">Request flows</a></li>
+      <li><a href="#tokens">Token model</a></li>
+      <li><a href="#errors">Who answers what</a></li>
+      <li><a href="#api">API and data</a></li>
+      <li><a href="#threats">Threats and controls</a></li>
+      <li><a href="#tests">Test strategy</a></li>
+      <li><a href="#prod">Production gaps</a></li>
+      <li><a href="#repo">Repository map</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="top">
+      <div class="eyebrow">Architecture review sheet</div>
+      <h1>SecureAuth: how a request travels from the browser to the database</h1>
+      <p class="lede">A stateless JWT authentication system: a React single-page app talks through a Vite dev proxy to a Spring Boot API. Access tokens live only in browser memory; refresh tokens live in an httpOnly cookie and are rotated on every use, with reuse detection. This sheet walks every layer a request crosses and who decides the outcome at each step.</p>
+      <div class="meta">
+        <span class="chip">Java 21</span><span class="chip">Spring Boot 4.2.0</span><span class="chip">Spring Security 7</span><span class="chip">JJWT 0.13.0 · HS512</span><span class="chip">Spring Data JPA · H2</span><span class="chip">React 19</span><span class="chip">React Router 7</span><span class="chip">Axios 1.x</span><span class="chip">Vite 8</span>
+      </div>
+    </header>
+
+    <section id="overview">
+      <h2>System at a glance</h2>
+      <p class="sub">Five tiers, one direction of trust. Everything above the security filter chain is untrusted; the browser only ever talks to one origin.</p>
+      <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  U([User]) --> SPA
+  subgraph Browser["Browser · localhost:5173"]
+    SPA["React SPA<br/>pages, guards, AuthProvider"] --> AX["Axios client<br/>interceptors + in-memory token"]
+  end
+  AX -- "/api/*" --> PX["Vite dev server proxy<br/>dev-time edge gateway"]
+  PX -- "forward to :8080" --> TC
+  subgraph Spring["Spring Boot · localhost:8080"]
+    TC["Embedded Tomcat"] --> FC["Security filter chain<br/>CORS, JWT filter, authorization"]
+    FC --> CT["Controllers<br/>Auth, User, Admin"]
+    CT --> SV["Services<br/>AuthService, RefreshTokenService, JwtService"]
+    SV --> RP["Repositories<br/>Spring Data JPA"]
+  end
+  RP --> DB[("H2 in-memory<br/>users, refresh_tokens")]
+</pre>
+      </div>
+    </section>
+
+    <section id="layers">
+      <h2>Layer stack</h2>
+      <p class="sub">Each tier has one job. Files are given with their real paths: frontend under <code>frontend-JWT/src/</code>, backend under <code>backend-JWT/src/main/java/com/secure/backend_JWT/</code>.</p>
+
+      <div class="stack">
+        <div class="tier t-client">
+          <div class="tier-label"><b>Client</b><span>Browser · React SPA</span></div>
+          <div class="tier-body">
+            <div class="comp"><div class="name">Pages<small>pages/*.jsx</small></div><div class="what">Login, Register (shows server field errors), Dashboard (profile + decoded JWT for display only), Admin (user list), 403, 404.</div></div>
+            <div class="comp"><div class="name">Route guards<small>components/ProtectedRoute.jsx</small></div><div class="what">Waits for the session check, redirects anonymous users to <code>/login</code> (remembering the target), sends wrong roles to <code>/unauthorized</code>. UX only; the API enforces the real rules.</div></div>
+            <div class="comp"><div class="name">Auth state<small>context/AuthProvider.jsx · useAuth.js</small></div><div class="what">Holds <code>user</code>, <code>loading</code>, <code>login</code>, <code>register</code>, <code>logout</code>. On page load it calls refresh once to restore the session from the cookie.</div></div>
+            <div class="comp"><div class="name">API client<small>api/axios.js · tokenStore.js</small></div><div class="what">Request interceptor adds <code>Authorization: Bearer</code>. Response interceptor turns a 401 into one shared refresh call and retries the original request once. The access token lives in a module variable, never in storage.</div></div>
+          </div>
+        </div>
+        <div class="arrow">HTTPS in production · same-origin /api calls in development</div>
+        <div class="tier t-edge">
+          <div class="tier-label"><b>Edge</b><span>Gateway / proxy</span></div>
+          <div class="tier-body">
+            <div class="comp"><div class="name">Vite dev proxy<small>frontend-JWT/vite.config.js</small></div><div class="what">Forwards <code>/api/*</code> from :5173 to :8080 with <code>strictPort</code>. The browser sees a single origin, so the SameSite=Strict cookie is stored and sent without cross-site setup. In production this role moves to Nginx or an API gateway.</div></div>
+            <div class="comp"><div class="name">Embedded Tomcat<small>spring-boot-starter-webmvc</small></div><div class="what">Accepts the HTTP connection and hands the request to the servlet filter chain, one thread per request.</div></div>
+          </div>
+        </div>
+        <div class="arrow">every request, before any controller</div>
+        <div class="tier t-sec">
+          <div class="tier-label"><b>Security</b><span>Spring Security filter chain</span></div>
+          <div class="tier-body">
+            <div class="comp"><div class="name">SecurityConfig<small>security/SecurityConfig.java</small></div><div class="what">Stateless session, CSRF off (header-based auth), CORS for <code>http://localhost:5173</code>, URL rules, JSON error handlers, BCrypt, AuthenticationManager.</div></div>
+            <div class="comp"><div class="name">JwtAuthenticationFilter<small>security/JwtAuthenticationFilter.java</small></div><div class="what">Reads the Bearer token, verifies signature and expiry through <code>JwtService</code>, loads the user and sets the <code>SecurityContext</code>. Never rejects on its own; it leaves a reason (<em>expired</em> or <em>invalid</em>) for the 401 handler.</div></div>
+            <div class="comp"><div class="name">401 and 403 handlers<small>RestAuthenticationEntryPoint · RestAccessDeniedHandler</small></div><div class="what">Write JSON errors from inside the filter chain, where <code>@RestControllerAdvice</code> cannot reach.</div></div>
+          </div>
+        </div>
+        <div class="arrow">authenticated principal in a per-request SecurityContext</div>
+        <div class="tier t-app">
+          <div class="tier-label"><b>Application</b><span>Controllers · services</span></div>
+          <div class="tier-body">
+            <div class="comp"><div class="name">Controllers<small>auth/AuthController · user/UserController · admin/AdminController</small></div><div class="what">HTTP in and out only: <code>@Valid</code> request DTOs, status codes, the refresh cookie. <code>@PreAuthorize("hasRole('ADMIN')")</code> on admin as a second layer.</div></div>
+            <div class="comp"><div class="name">GlobalExceptionHandler<small>common/GlobalExceptionHandler.java</small></div><div class="what">One error shape (<code>ApiError</code>) for 400, 401, 403, 409 and 500 raised inside controllers and services.</div></div>
+            <div class="comp"><div class="name">Services<small>auth/AuthService · auth/RefreshTokenService · security/JwtService</small></div><div class="what">Business rules: normalise email, hash passwords, always assign USER on register, issue tokens, rotate refresh tokens, detect reuse. Transaction boundaries live here.</div></div>
+          </div>
+        </div>
+        <div class="arrow">JPA entities</div>
+        <div class="tier t-data">
+          <div class="tier-label"><b>Data</b><span>Persistence</span></div>
+          <div class="tier-body">
+            <div class="comp"><div class="name">Repositories<small>user/UserRepository · user/RefreshTokenRepository</small></div><div class="what">Derived queries (<code>findByEmail</code>, <code>existsByEmail</code>, <code>findByTokenHash</code>) and one bulk JPQL update, <code>revokeAllForUser</code>.</div></div>
+            <div class="comp"><div class="name">H2 in-memory<small>jdbc:h2:mem:authdb · ddl-auto=update</small></div><div class="what">Tables <code>users</code> and <code>refresh_tokens</code>. Wiped on every restart; demo users are re-seeded by <code>config/DataSeeder</code>.</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gateway">
+      <h2>Gateways and edges</h2>
+      <p class="sub">There is no separate gateway service in this project. Two components play the gateway role, one per side.</p>
+      <div class="grid2">
+        <div class="panel">
+          <h3>Edge gateway: Vite dev proxy</h3>
+          <ul>
+            <li>Single origin for the browser: <code>localhost:5173</code> serves the app and <code>/api</code>.</li>
+            <li>Removes CORS preflights and cross-site cookie rules from the browser's path.</li>
+            <li>The browser still sends <code>Origin: http://localhost:5173</code> on POST, so the backend CORS origin must match exactly. <code>strictPort</code> stops Vite from silently moving to 5174.</li>
+            <li>Development only. Production: Nginx, a cloud load balancer, or Spring Cloud Gateway in front of the API.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Security gateway: the filter chain</h3>
+          <ul>
+            <li>In-process: every request crosses it before reaching <code>DispatcherServlet</code>.</li>
+            <li>Turns a Bearer token into an authenticated principal, or into a clear 401 reason.</li>
+            <li>Applies URL rules first, then method rules (<code>@PreAuthorize</code>) as defence in depth.</li>
+            <li>With several services, JWT validation would move to the API gateway or each service would verify RS256 tokens against a published key (JWKS).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="chain">
+      <h2>Security filter chain</h2>
+      <p class="sub">Order matters. Our filter runs before Spring's username/password filter so the principal exists before authorization rules are checked.</p>
+      <div class="chain" role="list">
+        <div class="step" role="listitem"><b>CorsFilter</b><span>preflight, allowed origin, credentials</span></div>
+        <div class="step ours" role="listitem"><b>JwtAuthenticationFilter</b><span>ours: Bearer → SecurityContext</span></div>
+        <div class="step" role="listitem"><b>ExceptionTranslationFilter</b><span>maps security exceptions to 401 / 403</span></div>
+        <div class="step" role="listitem"><b>AuthorizationFilter</b><span>URL rules from SecurityConfig</span></div>
+        <div class="step" role="listitem"><b>DispatcherServlet</b><span>controller + @PreAuthorize</span></div>
+      </div>
+      <div class="tbl" style="margin-top:14px">
+        <table>
+          <thead><tr><th>Rule (first match wins)</th><th>Effect</th><th>Failure goes to</th></tr></thead>
+          <tbody>
+            <tr><td><code>/api/auth/**</code> → permitAll</td><td>Register, login, refresh, logout need no token</td><td>n/a</td></tr>
+            <tr><td><code>/h2-console/**</code> → permitAll</td><td>Dev database console (frame options set to same origin)</td><td>n/a</td></tr>
+            <tr><td><code>/api/admin/**</code> → hasAnyRole("ADMIN")</td><td>Only <code>ROLE_ADMIN</code></td><td><span class="status s4">403</span> RestAccessDeniedHandler</td></tr>
+            <tr><td><code>anyRequest()</code> → authenticated</td><td>Secure by default for every other URL</td><td><span class="status s4">401</span> RestAuthenticationEntryPoint</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout" style="margin-top:14px"><p>The filter is created with <code>new</code> inside <code>SecurityConfig</code> and is deliberately not a <code>@Component</code>. As a bean, Spring Boot would also register it as a plain servlet filter and it would run outside the security chain as well.</p></div>
+    </section>
+
+    <section id="flows">
+      <h2>Request flows</h2>
+      <p class="sub">The five flows that matter. Each was verified end to end in the browser and with the curl e2e script.</p>
+      <div class="flows">
+
+        <div class="flow">
+          <h3>1 · Login</h3>
+          <p class="why">Password is checked by Spring's AuthenticationManager against the BCrypt hash. Two tokens come back by two different channels.</p>
+          <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant R as React SPA
+  participant P as Vite proxy
+  participant F as Filter chain
+  participant C as AuthController
+  participant S as AuthService
+  participant D as H2
+  U->>R: email and password
+  R->>P: POST /api/auth/login
+  P->>F: forward to :8080
+  F->>C: permitAll, body validated by @Valid
+  C->>S: login(request)
+  S->>D: load user by email, BCrypt match via AuthenticationManager
+  S->>D: save SHA-256 hash of new refresh token
+  S-->>C: access JWT (15 min) + raw refresh token
+  C-->>R: 200 JSON accessToken and user, Set-Cookie refreshToken HttpOnly
+  R->>R: token kept in memory, user stored in AuthProvider
+</pre>
+          </div>
+        </div>
+
+        <div class="flow">
+          <h3>2 · Authenticated request</h3>
+          <p class="why">No session on the server. The token itself proves identity on every call.</p>
+          <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant R as React SPA
+  participant F as JwtAuthenticationFilter
+  participant Z as AuthorizationFilter
+  participant C as UserController
+  participant D as H2
+  R->>R: request interceptor adds Authorization Bearer
+  R->>F: GET /api/users/me
+  F->>F: parseClaims checks signature and exp
+  F->>D: loadUserByUsername(email from sub)
+  F->>Z: SecurityContext holds the principal
+  Z->>C: rule anyRequest authenticated passes
+  C->>D: findByEmail
+  C-->>R: 200 UserResponse without password
+</pre>
+          </div>
+        </div>
+
+        <div class="flow">
+          <h3>3 · Expired access token: silent refresh</h3>
+          <p class="why">The user never notices. One shared refresh promise means parallel 401s trigger one refresh, which keeps reuse detection from misfiring.</p>
+          <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant R as React SPA
+  participant F as Filter chain
+  participant A as AuthController
+  participant T as RefreshTokenService
+  participant D as H2
+  R->>F: GET /api/users/me with expired JWT
+  F-->>R: 401 Access token expired
+  R->>A: POST /api/auth/refresh, cookie sent automatically
+  A->>T: rotate(raw token)
+  T->>D: find by hash, check revoked and expiry
+  T->>D: revoke old row, insert new hash
+  A-->>R: 200 new access token, Set-Cookie new refresh token
+  R->>F: retry GET /api/users/me once
+  F-->>R: 200
+</pre>
+          </div>
+        </div>
+
+        <div class="flow">
+          <h3>4 · Refresh token reuse detected</h3>
+          <p class="why">A revoked token used again means two parties hold it. All of the user's sessions are revoked; <code>noRollbackFor</code> keeps that update committed even though an exception is thrown.</p>
+          <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant X as Old cookie holder
+  participant A as AuthController
+  participant T as RefreshTokenService
+  participant D as H2
+  X->>A: POST /api/auth/refresh with already-rotated token
+  A->>T: rotate(raw token)
+  T->>D: token found but revoked
+  T->>D: UPDATE refresh_tokens SET revoked = true for this user
+  T-->>A: InvalidTokenException
+  A-->>X: 401 Refresh token was already used
+  Note over D: commit kept by noRollbackFor, every device must log in again
+</pre>
+          </div>
+        </div>
+
+        <div class="flow">
+          <h3>5 · Page reload and logout</h3>
+          <p class="why">A reload wipes the in-memory token. AuthProvider restores the session from the cookie; logout revokes the row and expires the cookie.</p>
+          <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant P as AuthProvider
+  participant A as AuthController
+  B->>P: F5, app starts, loading is true
+  P->>A: POST /api/auth/refresh
+  A-->>P: 200 token and user, or 401 if no valid cookie
+  P->>B: render protected page or redirect to login
+  B->>A: POST /api/auth/logout
+  A-->>B: 204, Set-Cookie refreshToken Max-Age 0, row revoked
+</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tokens">
+      <h2>Token model</h2>
+      <p class="sub">Short-lived proof of identity plus a long-lived, revocable way to renew it.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th></th><th>Access token</th><th>Refresh token</th></tr></thead>
+          <tbody>
+            <tr><td>Format</td><td>Signed JWT (HS512, 64-byte key)</td><td>32 random bytes, Base64URL (SecureRandom)</td></tr>
+            <tr><td>Claims / content</td><td><code>sub</code> email, <code>role</code>, <code>name</code>, <code>iat</code>, <code>exp</code></td><td>Opaque, no meaning by itself</td></tr>
+            <tr><td>Lifetime</td><td class="num">15 minutes (900000 ms)</td><td class="num">7 days</td></tr>
+            <tr><td>Client storage</td><td>JavaScript module variable, lost on reload</td><td>Cookie: HttpOnly, SameSite=Strict, Path=/api/auth, Secure in production</td></tr>
+            <tr><td>Server storage</td><td>None (stateless)</td><td>SHA-256 hash in <code>refresh_tokens</code></td></tr>
+            <tr><td>Sent with</td><td>Every API call, <code>Authorization: Bearer</code></td><td>Only <code>/api/auth/*</code> calls, automatically by the browser</td></tr>
+            <tr><td>Revocation</td><td>Not possible; expires within 15 minutes</td><td>Rotation on each use, logout, revoke-all on reuse</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="errors">
+      <h2>Who answers what</h2>
+      <p class="sub">Every error uses the same JSON shape: <code>timestamp</code>, <code>status</code>, <code>error</code>, <code>message</code>, <code>path</code>, <code>fieldErrors</code>. The component that writes it depends on where the request stopped.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Status</th><th>When</th><th>Produced by</th><th>Message the client sees</th></tr></thead>
+          <tbody>
+            <tr><td><span class="status s2">201</span></td><td>Register succeeded</td><td>AuthController</td><td>UserResponse (no password)</td></tr>
+            <tr><td><span class="status s2">200</span></td><td>Login / refresh / protected GET</td><td>Controllers</td><td>AuthResponse or data</td></tr>
+            <tr><td><span class="status s2">204</span></td><td>Logout</td><td>AuthController</td><td>Empty body, cookie expired</td></tr>
+            <tr><td><span class="status s4">400</span></td><td><code>@Valid</code> failed</td><td>GlobalExceptionHandler</td><td>Validation failed + <code>fieldErrors</code> per field</td></tr>
+            <tr><td><span class="status s4">401</span></td><td>No token on a protected URL</td><td>RestAuthenticationEntryPoint</td><td>Authentication required</td></tr>
+            <tr><td><span class="status s4">401</span></td><td>Expired or forged JWT</td><td>JWT filter note → EntryPoint</td><td>Access token expired · Invalid access token</td></tr>
+            <tr><td><span class="status s4">401</span></td><td>Wrong email or password</td><td>GlobalExceptionHandler</td><td>Invalid email or password (same for both, no enumeration)</td></tr>
+            <tr><td><span class="status s4">401</span></td><td>Refresh token missing, invalid, expired, reused</td><td>GlobalExceptionHandler</td><td>Specific reason, then client logs out</td></tr>
+            <tr><td><span class="status s4">403</span></td><td>Authenticated, wrong role</td><td>RestAccessDeniedHandler or handler for <code>@PreAuthorize</code></td><td>You do not have permission to access this resource</td></tr>
+            <tr><td><span class="status s4">409</span></td><td>Email already registered</td><td>GlobalExceptionHandler</td><td>Email is already registered: …</td></tr>
+            <tr><td><span class="status s5">500</span></td><td>Anything unexpected</td><td>GlobalExceptionHandler (logs stack trace)</td><td>Something went wrong (no internals leaked)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="api">
+      <h2>API and data</h2>
+      <div class="grid2">
+        <div class="panel">
+          <h3>Endpoints</h3>
+          <div class="tbl" style="border:none">
+            <table style="min-width:0">
+              <thead><tr><th>Method · path</th><th>Access</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">POST /api/auth/register</td><td>public</td></tr>
+                <tr><td class="mono">POST /api/auth/login</td><td>public</td></tr>
+                <tr><td class="mono">POST /api/auth/refresh</td><td>cookie</td></tr>
+                <tr><td class="mono">POST /api/auth/logout</td><td>cookie</td></tr>
+                <tr><td class="mono">GET /api/users/me</td><td>Bearer</td></tr>
+                <tr><td class="mono">GET /api/admin/users</td><td>Bearer + ADMIN</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Tables</h3>
+<pre class="code">users
+  id          bigint  PK identity
+  name        varchar not null
+  email       varchar not null UNIQUE   (lower-cased)
+  password    varchar not null          (BCrypt $2a$10$…)
+  role        enum('ADMIN','USER')      (STRING, not ordinal)
+  created_at  timestamp not null, not updatable
+
+refresh_tokens
+  id          bigint  PK identity
+  token_hash  char(64) UNIQUE           (SHA-256 hex)
+  user_id     bigint  FK → users.id
+  expires_at  timestamp
+  revoked     boolean</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="threats">
+      <h2>Threats and controls</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Threat</th><th>Control in this codebase</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>XSS stealing tokens</td><td>Access token only in memory; refresh token HttpOnly so scripts cannot read it</td><td>tokenStore.js, AuthController cookie</td></tr>
+            <tr><td>CSRF using cookies</td><td>APIs authenticate by header; the only cookie is SameSite=Strict and scoped to /api/auth</td><td>SecurityConfig, AuthController</td></tr>
+            <tr><td>Forged or edited JWT</td><td>Signature verified on every request; forged ADMIN payload rejected (tested)</td><td>JwtService.parseClaims</td></tr>
+            <tr><td>Stolen refresh token</td><td>Rotation + reuse detection revokes all sessions</td><td>RefreshTokenService</td></tr>
+            <tr><td>Database leak</td><td>BCrypt for passwords, SHA-256 for refresh tokens</td><td>SecurityConfig, RefreshTokenService</td></tr>
+            <tr><td>User enumeration</td><td>Same message for unknown email and wrong password</td><td>GlobalExceptionHandler</td></tr>
+            <tr><td>Privilege escalation at signup</td><td>Role always USER on register (unit-tested)</td><td>AuthService.register</td></tr>
+            <tr><td>Missing rule on a new endpoint</td><td>anyRequest().authenticated() by default; admin also guarded by @PreAuthorize</td><td>SecurityConfig, AdminController</td></tr>
+            <tr><td>Password in API responses</td><td>DTOs only; entities never returned</td><td>UserResponse</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tests">
+      <h2>Test strategy</h2>
+      <p class="sub">41 automated tests plus a 23-check end-to-end script. Each layer is tested at the cheapest level that can see its behaviour.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Layer</th><th>Test class</th><th>Type</th><th class="num">Tests</th><th>What it proves</th></tr></thead>
+          <tbody>
+            <tr><td>JWT</td><td class="mono">JwtServiceTest</td><td>Unit</td><td class="num">4</td><td>Create/read, forged payload, foreign key, expiry</td></tr>
+            <tr><td>Data</td><td class="mono">UserRepositoryTest</td><td>@DataJpaTest</td><td class="num">5</td><td>Derived queries, unique email, bulk revoke touches only active rows</td></tr>
+            <tr><td>Refresh logic</td><td class="mono">RefreshTokenServiceTest</td><td>Mockito</td><td class="num">7</td><td>Hash not raw, rotation, reuse detection, expiry</td></tr>
+            <tr><td>Business rules</td><td class="mono">AuthServiceTest</td><td>Mockito</td><td class="num">6</td><td>Email normalised, BCrypt, always USER, no tokens on bad password</td></tr>
+            <tr><td>Security chain</td><td class="mono">SecurityChainTest</td><td>MockMvc</td><td class="num">9</td><td>401 / 403 / 200 paths, stateless, public login unaffected by bad token</td></tr>
+            <tr><td>HTTP contract</td><td class="mono">AuthControllerTest</td><td>MockMvc</td><td class="num">9</td><td>400 fieldErrors, 409, cookie flags, rotation and reuse over real transactions</td></tr>
+            <tr><td>Context</td><td class="mono">BackendJwtApplicationTests</td><td>SpringBootTest</td><td class="num">1</td><td>Application starts</td></tr>
+            <tr><td>Whole system</td><td class="mono">e2e.sh</td><td>curl, real server</td><td class="num">23</td><td>Full journey with a real cookie jar</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="prod">
+      <h2>Production gaps</h2>
+      <p class="sub">Intentional simplifications for a learning build, and what a production rollout would change.</p>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Area</th><th>Now</th><th>Production</th></tr></thead>
+          <tbody>
+            <tr><td>Database</td><td>H2 in memory, ddl-auto=update</td><td>MySQL or PostgreSQL, Flyway migrations, ddl-auto=validate</td></tr>
+            <tr><td>JWT secret</td><td><code>${JWT_SECRET:dev-default}</code></td><td>Injected from a vault or secret manager, no default, rotation plan; RS256 + JWKS when several services verify tokens</td></tr>
+            <tr><td>Transport</td><td>HTTP on localhost, cookie Secure=false</td><td>HTTPS everywhere, Secure=true, HSTS</td></tr>
+            <tr><td>Edge</td><td>Vite dev proxy</td><td>Nginx or API gateway serving the built SPA and proxying /api, rate limiting on /api/auth/login</td></tr>
+            <tr><td>Abuse protection</td><td>None beyond BCrypt cost</td><td>Login rate limiting, account lockout, captcha after repeated failures</td></tr>
+            <tr><td>Token hygiene</td><td>Revoked and expired rows stay</td><td>Scheduled cleanup job; optional deny-list (jti) in Redis for instant access-token revocation</td></tr>
+            <tr><td>Per-request DB hit</td><td>JWT filter loads the user on every call</td><td>Trust role claims or cache user details, trade-off against instant disable of accounts</td></tr>
+            <tr><td>Operations</td><td>Console logs</td><td>Structured logs with request IDs, metrics, audit log for auth events, CI running all tests on every PR</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="repo">
+      <h2>Repository map</h2>
+      <div class="grid2">
+        <div class="panel">
+          <h3>backend-JWT (package by feature)</h3>
+<pre class="code">com/secure/backend_JWT/
+  auth/      AuthController, AuthService,
+             RefreshTokenService, DTOs, exceptions
+  security/  SecurityConfig, JwtService,
+             JwtAuthenticationFilter,
+             CustomUserDetailsService,
+             RestAuthenticationEntryPoint,
+             RestAccessDeniedHandler
+  user/      User, Role, RefreshToken, repositories,
+             UserController, UserResponse
+  admin/     AdminController
+  common/    ApiError, GlobalExceptionHandler
+  config/    DataSeeder
+e2e.sh       23-check curl journey</pre>
+        </div>
+        <div class="panel">
+          <h3>frontend-JWT (by role)</h3>
+<pre class="code">src/
+  api/         axios.js, tokenStore.js,
+               errorMessage.js
+  context/     AuthContext.js, AuthProvider.jsx,
+               useAuth.js
+  components/  Navbar.jsx, ProtectedRoute.jsx
+  pages/       Login, Register, Dashboard,
+               Admin, Unauthorized, NotFound
+  App.jsx      routes and guards
+  main.jsx     BrowserRouter → AuthProvider → App
+vite.config.js /api proxy to :8080, strictPort</pre>
+        </div>
+      </div>
+      <footer>SecureAuth · JWT-JAVA-REACT monorepo · KunalSahu2023 · prepared for architecture review, December 2026.</footer>
+    </section>
+  </main>
+</div>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+  const dark = document.documentElement.dataset.theme === 'dark' ||
+    (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

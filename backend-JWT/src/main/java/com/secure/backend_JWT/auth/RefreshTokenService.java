@@ -74,7 +74,7 @@ public class RefreshTokenService {
 
         if(token.isRevoked()){
             refreshTokenRepository.revokeAllForUser(token.getUser());
-            throw new InvalidTokenException("Refresh Token was already used, Please login again");
+            throw new InvalidTokenException("Refresh Token was already used, Please log in again");
         }
 
         if(token.isExpired()){
